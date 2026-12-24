@@ -1,7 +1,8 @@
 # mission-complete
 
-A Claude Code mod with a cockpit HUD, inspired by Armored Core. It shows you when Claude
-is thinking or working, and makes sure you notice when Claude is done.
+A Claude Code mod that turns your terminal into a cockpit, inspired by Armored Core. It
+plays a start-up sequence, shows what Claude is doing and how much context is left, and
+makes sure you notice when Claude is done.
 
 ![The start-up: a reticle locks on while the session is checked off, MISSION START comes up, and the screen switches off](docs/startup.svg)
 
@@ -10,12 +11,12 @@ is thinking or working, and makes sure you notice when Claude is done.
 **When a session opens** in the terminal, a start-up sequence fills the window above the
 prompt. A targeting reticle closes in while your version, model, plan and folder are checked
 off, then locks on. `MISSION START` comes up, and the screen switches off like an old
-television, leaving Claude Code's usual logo.
+television, leaving Claude Code's usual logo in its usual place.
 
-It takes about six seconds. Start typing to skip it. It does not play when you resume a
+It takes about seven seconds. Start typing to skip it. It does not play when you resume a
 conversation, in a window under 60 columns by 24 rows, or with reduced motion on.
 
-![Illustration of the thinking HUD and the mission complete banner](docs/hud.svg)
+![The HUD while Claude thinks and works, the mission complete banner, and the status bar](docs/hud.svg)
 
 **While Claude is working**, a HUD line appears above the spinner.
 
@@ -26,12 +27,14 @@ conversation, in a window under 60 columns by 24 rows, or with reduced motion on
   grows, turns red at a quarter left, and refills after `/compact` or `/clear`. Claude Code
   may compact on its own before the gauge is empty.
 
-In the terminal, Claude Code's own line below it says `PROCESSING` or `EXECUTING` to match,
-and keeps its time and token count. The HUD shows whenever Claude Code shows its spinner, and goes away with it.
+In the terminal, Claude Code's own line below it says `PROCESSING` or `EXECUTING` to
+match, and keeps its time and token count. The HUD shows whenever Claude Code shows its
+spinner, and goes away with it.
 
 **Under the prompt**, one still line shows the context left, the model and the folder, in
 the terminal. The context turns red at a quarter left. It updates as Claude starts and
-finishes, and steps aside if you have a status line of your own.
+finishes, shows `--` until the first reply has been measured, and steps aside if you have
+a status line of your own.
 
 **When Claude finishes**, a flashing `MISSION COMPLETE` banner appears above the prompt,
 or `MISSION FAILED` if the turn ended without an answer, such as on an error. It stays
@@ -71,15 +74,15 @@ repeats until you interact. The chime plays on Windows only.
 
 ## Where it works
 
-| | Boot screen | HUD and banner | Chime |
+| | Start-up and status bar | HUD and banner | Chime |
 | --- | --- | --- | --- |
-| Terminal | Animated | Animated | Windows only |
+| Terminal | Yes | Animated | Windows only |
 | Desktop app | No | Animated | Windows only |
 | VS Code | No | Still | Windows only |
 
-With reduced motion turned on, nothing animates. It has been used in a terminal on
-Windows; the other surfaces are covered by the automated tests only. Built with
-Claude Code 2.1.357.
+With reduced motion turned on, the start-up is skipped and nothing animates.
+It has been used in a terminal on Windows; the other surfaces are covered by the automated
+tests only. Built with Claude Code 2.1.358.
 
 ## What it can access
 
@@ -87,8 +90,10 @@ Claude Code may warn on install that the mod's hooks could approve or rewrite to
 This mod has no tool hooks. It:
 
 - watches for turns starting and ending, window focus, and edits to the prompt box, only
-  to know when to show or clear the banner. It does not read, store or send what you type;
-- reads the version, model, plan and folder that the logo shows, for the boot screen;
+  to know when to show or clear the banner and when to end the start-up. It does
+  not read, store or send what you type;
+- reads the version, model, plan and folder that the logo shows, and whether the
+  conversation has begun, for the start-up;
 - reads how full the context window is, for the gauge and the status bar, and the model and
   folder for the status bar;
 - makes no network requests;
@@ -111,8 +116,9 @@ claude plugin uninstall mission-complete@mission-complete
 | To change | Edit |
 | --- | --- |
 | HUD words, colors and speed | `hooks/frame.ts` |
-| Boot screen words, colors and speed | `hooks/boot.ts` |
-| Status bar | `hooks/status.ts` |
+| Words on the line below the HUD | `hooks/frame.ts` |
+| Start-up words, colors and timing | `hooks/boot.ts` |
+| Status bar words and colors | `hooks/status.ts` |
 | Banner words, colors and flash rate | `hooks/banner.ts` |
 | Chime notes and notification text | `hooks/chime.ts` |
 | How often the chime repeats, and when the banner shows | `hooks/register.tsx` |
@@ -132,6 +138,9 @@ claude plugin test ./mission-complete
 
 ## Troubleshooting
 
+- **No start-up:** it plays only in a new terminal session, in a window of at least 60
+  columns by 24 rows, with reduced motion off.
+- **No status bar:** it shows in the terminal only, and not if you have a status line set.
 - **No HUD:** it shows only while the spinner does, so a quick answer may flash past. Check
   that `claude plugin list` shows the mod as enabled.
 - **No sound:** sound is off by default, and plays on Windows only.
