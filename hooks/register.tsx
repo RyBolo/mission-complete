@@ -5,7 +5,7 @@ import type { Alert } from '../types'
 import { banner, bannerWidth } from './banner'
 import { LEAST, LOGO_ROWS } from './boot'
 import { chime, notify } from './chime'
-import { STILL_TICK, WIDTH, WORDS, frame } from './frame'
+import { STILL_TICK, WIDTH, WORDS, WORDS_END, frame } from './frame'
 import { statusBar } from './status'
 
 const CHIME_EVERY_MS = 20_000
@@ -252,8 +252,10 @@ export const register: Register = (on, options) => {
     const phase = mode === 'thinking' || mode === 'requesting' ? 'thinking' : 'engaging'
     const status = { phase, used: (await contextUsed($)) ?? 0 } as const
     // Elsewhere the word already names the step, such as the file being written.
-    const word = e.surface === 'terminal' ? WORDS[phase] : e.props.word
-    const spinner = await next({ ...e, props: { ...e.props, word } })
+    // A message of Claude Code's own stays as it wrote it.
+    const isOurs = e.surface === 'terminal' && e.props.message === null
+    const props = isOurs ? { ...e.props, word: WORDS[phase], suffix: WORDS_END } : e.props
+    const spinner = await next({ ...e, props })
 
     // The HUD sits on its own row, so a narrow window keeps the spinner whole.
     if (e.surface === 'terminal' || e.surface === 'desktop') {

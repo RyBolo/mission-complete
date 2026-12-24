@@ -41,16 +41,16 @@ for (const surface of SURFACES) {
 }
 
 for (const [surface, mode, word] of [
-  ['terminal', 'thinking', 'Processing'],
-  ['terminal', 'tool-use', 'Executing'],
-  ['desktop', 'tool-use', 'Working'],
-  ['vscode', 'thinking', 'Working'],
+  ['terminal', 'thinking', '◢◤ PROCESSING //'],
+  ['terminal', 'tool-use', '◢◤ EXECUTING //'],
+  ['desktop', 'tool-use', 'Working…'],
+  ['vscode', 'thinking', 'Working…'],
 ] as const) {
   test(`${surface}, ${mode}: the line below says ${word}`, async ($, on) => {
     on('ui.render', { component: 'Spinner' }, ($, e) => {
       const { Text } = $.ui.resolve(e)
 
-      return <Text>{`line: ${e.props.word}`}</Text>
+      return <Text>{`line: ${e.props.word}${e.props.suffix}`}</Text>
     })
 
     const ui = await $.ui.mount({ ...spinner(mode), surface })

@@ -24,7 +24,7 @@ conversation, in a window under 60 columns by 24 rows, or with reduced motion on
   grows, turns red at a quarter left, and refills after `/compact` or `/clear`. Claude Code
   may compact on its own before the gauge is empty.
 
-In the terminal, Claude Code's own line below it says `Processing` or `Executing` to match,
+In the terminal, Claude Code's own line below it says `PROCESSING` or `EXECUTING` to match,
 and keeps its time and token count. The HUD shows whenever Claude Code shows its spinner, and goes away with it.
 
 **Under the prompt**, one still line shows the context left, the model and the folder, in
