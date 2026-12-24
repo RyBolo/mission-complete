@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 const BAND = {
-  plugin: 'thinking-badge',
+  plugin: 'mission-complete',
   component: 'AbovePrompt',
   requestId: 'band',
   surface: 'terminal',

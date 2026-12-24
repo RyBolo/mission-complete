@@ -7,7 +7,7 @@ const MODES = ['requesting', 'responding', 'thinking', 'tool-input', 'tool-use']
 
 const spinner = (mode: (typeof MODES)[number]) =>
   ({
-    plugin: 'thinking-badge',
+    plugin: 'mission-complete',
     component: 'Spinner',
     requestId: 'main',
     props: { word: 'Working', message: null, suffix: '…', mode },

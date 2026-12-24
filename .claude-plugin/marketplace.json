@@ -1,5 +1,5 @@
 {
-  "name": "thinking-badge",
+  "name": "mission-complete",
   "owner": { "name": "ryanjboulding" },
-  "plugins": [{ "name": "thinking-badge", "source": "./" }]
+  "plugins": [{ "name": "mission-complete", "source": "./" }]
 }

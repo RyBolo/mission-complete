@@ -1,4 +1,4 @@
-# thinking-badge
+# mission-complete
 
 A Claude Code mod with a cockpit HUD, inspired by Armored Core. It shows you when Claude
 is thinking, and makes sure you notice when Claude is done.
@@ -25,17 +25,17 @@ interrupt Claude yourself, or when only a subagent finishes.
 At the prompt of a Claude Code terminal session:
 
 ```
-/plugin install thinking-badge --marketplace ryanjboulding/thinking-badge
+/plugin install mission-complete --marketplace ryanjboulding/mission-complete
 ```
 
 Or from a shell:
 
 ```
-claude plugin install thinking-badge --marketplace ryanjboulding/thinking-badge
+claude plugin install mission-complete --marketplace ryanjboulding/mission-complete
 ```
 
 In the desktop app, click **+** next to the prompt box, then **Plugins**, then
-**Add marketplace** with `ryanjboulding/thinking-badge`, then **Add plugin**.
+**Add marketplace** with `ryanjboulding/mission-complete`, then **Add plugin**.
 
 Sessions that were already open need a restart to pick it up.
 
@@ -45,7 +45,7 @@ Sessions that were already open need a restart to pick it up.
 | --- | --- | --- |
 | Alert sound | Off | Plays a chime when Claude finishes and sends a notification through your terminal, if it is set up for that |
 
-Change it in `/config`, or with `/plugin configure thinking-badge@thinking-badge`.
+Change it in `/config`, or with `/plugin configure mission-complete@mission-complete`.
 
 If you are away from the window, the chime repeats every 20 seconds, up to 15 times,
 until you come back or interact. If your terminal does not report window focus, it
@@ -76,13 +76,13 @@ This mod has no tool hooks. It:
 ## Update or remove
 
 ```
-claude plugin marketplace update thinking-badge
-claude plugin update thinking-badge@thinking-badge
+claude plugin marketplace update mission-complete
+claude plugin update mission-complete@mission-complete
 ```
 
 ```
-claude plugin disable thinking-badge@thinking-badge
-claude plugin uninstall thinking-badge@thinking-badge
+claude plugin disable mission-complete@mission-complete
+claude plugin uninstall mission-complete@mission-complete
 ```
 
 ## Make it yours
@@ -97,14 +97,14 @@ claude plugin uninstall thinking-badge@thinking-badge
 Clone the repository, then try your copy in a session of its own:
 
 ```
-claude --plugin-dir ./thinking-badge
+claude --plugin-dir ./mission-complete
 ```
 
 Check it before you share it:
 
 ```
-claude plugin validate ./thinking-badge
-claude plugin test ./thinking-badge
+claude plugin validate ./mission-complete
+claude plugin test ./mission-complete
 ```
 
 ## Troubleshooting

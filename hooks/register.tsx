@@ -9,7 +9,7 @@ import { STILL_TICK, WIDTH, frame } from './frame'
 const CHIME_EVERY_MS = 20_000
 const MOST_CHIMES = 15 // about five minutes, then the banner waits in silence
 
-const pending = atom({ plugin: 'thinking-badge', key: 'alert' } as const, null)
+const pending = atom({ plugin: 'mission-complete', key: 'alert' } as const, null)
 
 let repeat: Timer | undefined
 
