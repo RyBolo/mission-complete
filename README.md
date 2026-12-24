@@ -1,8 +1,30 @@
 # thinking-badge
 
-A small Claude Code mod that shows a bright **THINKING** badge beside the spinner
-while Claude is thinking. The badge goes away when Claude starts writing, runs a
-tool or finishes, and the normal spinner line stays as it is.
+A small Claude Code mod that shows an animated HUD line, inspired by Armored Core,
+above the spinner while Claude is thinking or about to reply:
+
+```
+ ◢ THINKING ◣  COMBAT MODE EN ▰▰▰▰▰▱▱▱
+```
+
+The badge pulses red, the readout types itself in, and the energy gauge drains and
+recharges. The gauge is decoration: it measures nothing. The HUD goes away when Claude
+starts writing, runs a tool or finishes. It holds still in VS Code and when reduced
+motion is on.
+
+When Claude finishes, a flashing banner appears above the prompt:
+
+```
+ ◢◤◢◤◢◤   MISSION COMPLETE   ◢◤◢◤◢◤ AWAITING ORDERS
+```
+
+(`MISSION FAILED` if the turn ended in an error.) It stays until you type, send a
+message or press Dismiss.
+
+The alert is silent by default. Turn on **Alert sound** in `/config` to add a chime that
+repeats every 20 seconds, up to 15 times, until you come back to the window. The chime is
+Windows only and uses PowerShell's console beep; on any system the setting also sends a
+notification if your terminal is set up for it.
 
 ## Install
 
@@ -23,10 +45,14 @@ credential for github.com on your computer (`gh auth login`, then `gh auth setup
 
 ## Change the look
 
-The label and colors are in `hooks/register.tsx`.
+The words, colors and timing of the HUD are in `hooks/frame.ts`,
+the banner is in `hooks/banner.ts`, the notes are in `hooks/chime.ts`, and how often the
+chime repeats is at the top of `hooks/register.tsx`.
 
 ## Test
 
 ```
 claude plugin test .
 ```
+
+A fan project, not affiliated with FromSoftware or Bandai Namco.

@@ -1,5 +1,14 @@
 {
   "name": "thinking-badge",
-  "version": "0.1.0",
-  "description": "Shows a bright THINKING badge beside the spinner while Claude is thinking."
+  "version": "0.4.0",
+  "description": "An Armored Core inspired HUD while Claude thinks, and an alert when it is done.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "sound": {
+      "type": "boolean",
+      "title": "Alert sound",
+      "description": "Chime and send a notification when Claude finishes, repeating until you are back.",
+      "default": false
+    }
+  }
 }
