@@ -18,6 +18,7 @@ const booted = atom({ plugin: 'mission-complete', key: 'booted' } as const, fals
 // Rows the start-up leaves for the prompt and what sits around it. Were the
 // logo's first row to scroll away, Claude Code would stop redrawing it.
 const PROMPT_ROWS = 10
+const LOGO_ROWS = 3
 const MOST_COLUMNS = 240
 const MOST_ROWS = 60
 
@@ -169,8 +170,10 @@ export const register: Register = (on, options) => {
 
     if (await read($, booted)) {
       // The logo keeps the start-up's room, at its foot, so the prompt stays put.
+      // A blank above it does that: Claude Code refuses its logo in a Box with a height.
       return played === undefined ? next(e) : (
-        <Box flexDirection="column" justifyContent="flex-end" height={Math.min(played, rows)}>
+        <Box flexDirection="column">
+          <Box height={Math.min(played, rows) - LOGO_ROWS} />
           {await next(e)}
         </Box>
       )

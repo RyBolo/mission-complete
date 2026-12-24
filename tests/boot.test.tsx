@@ -49,14 +49,14 @@ test('the logo keeps the room of the start-up, until the session ends', async ($
 
   await ui.advance(8000)
   expect(await ui.find(LOGO)).toBeDefined()
-  expect(JSON.stringify(await ui.drawn()).includes('"height":30')).toBe(true)
+  expect(JSON.stringify(await ui.drawn()).includes('"height":27')).toBe(true)
   await ui.unmount()
 
   await ($ as any).session.end({ reason: 'clear', sessionId: 's1' })
   const next = await $.ui.mount(welcome())
 
   expect(await next.find(LOGO)).toBeDefined()
-  expect(JSON.stringify(await next.drawn()).includes('"height":30')).toBe(false)
+  expect(JSON.stringify(await next.drawn()).includes('"height":27')).toBe(false)
   await next.unmount()
 })
 
