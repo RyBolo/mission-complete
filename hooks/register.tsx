@@ -3,7 +3,7 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Alert } from '../types'
 import { banner, bannerWidth } from './banner'
-import { LEAST } from './boot'
+import { LEAST, LOGO_ROWS } from './boot'
 import { chime, notify } from './chime'
 import { STILL_TICK, WIDTH, WORDS, frame } from './frame'
 import { statusBar } from './status'
@@ -13,19 +13,15 @@ const MOST_CHIMES = 15 // about five minutes, then the banner waits in silence
 
 const pending = atom({ plugin: 'mission-complete', key: 'alert' } as const, null)
 
-const booted = atom({ plugin: 'mission-complete', key: 'booted' } as const, false)
+const boot = atom({ plugin: 'mission-complete', key: 'boot' } as const, 'playing')
 
 // Rows the start-up leaves for the prompt and what sits around it. Were the
 // logo's first row to scroll away, Claude Code would stop redrawing it.
 const PROMPT_ROWS = 10
-const LOGO_ROWS = 3
 const MOST_COLUMNS = 240
 const MOST_ROWS = 60
 
 let repeat: Timer | undefined
-
-// The rows the start-up took, once it has played in this session.
-let played: number | undefined
 
 const silence = () => {
   repeat?.cancel()
@@ -42,8 +38,8 @@ const acknowledge = async ($: EngineInterface) => {
 
 /** Ends the start-up for good, so the logo takes its place. */
 const endBoot = async ($: EngineInterface) => {
-  if (!(await read($, booted))) {
-    await update($, booted, () => true)
+  if ((await read($, boot)) !== 'over') {
+    await update($, boot, () => 'over')
   }
 }
 
@@ -142,7 +138,6 @@ export const register: Register = (on, options) => {
 
   on('session.end', ($, e, next) => {
     silence()
-    played = undefined
 
     return next(e)
   })
@@ -166,32 +161,33 @@ export const register: Register = (on, options) => {
       return next(e)
     }
 
-    const { Box, Client } = $.ui.resolve(e)
+    const stage = await read($, boot)
 
-    if (await read($, booted)) {
-      // The logo keeps the start-up's room, at its foot, so the prompt stays put.
-      // A blank above it does that: Claude Code refuses its logo in a Box with a height.
-      return played === undefined ? next(e) : (
-        <Box flexDirection="column">
-          <Box height={Math.min(played, rows) - LOGO_ROWS} />
-          {await next(e)}
-        </Box>
-      )
-    }
-
-    if (await hasTurns($)) {
+    if (stage === 'over' || (await hasTurns($))) {
       return next(e)
     }
 
-    played = rows
-    const system = { version, model, plan, cwd, agent, columns: Math.min(MOST_COLUMNS, columns), rows }
+    const { Box, Client } = $.ui.resolve(e)
+    // As it switches off, the logo takes its usual place and the rest closes below it.
+    const skip = stage === 'closing' ? LOGO_ROWS : 0
+    const system = { version, model, plan, cwd, agent, columns: Math.min(MOST_COLUMNS, columns), rows, skip }
 
-    return <Client key="boot" module="./startup.tsx" props={system} width={system.columns} height={rows} />
+    return (
+      <Box flexDirection="column">
+        {skip === 0 ? null : await next(e)}
+        {/* No height: it gives up its rows as it closes, and what is below follows. */}
+        <Client key="boot" module="./startup.tsx" props={system} width={system.columns} />
+      </Box>
+    )
   })
 
   on('ui.message', async ($, e, next) => {
-    if (e.element === 'boot') {
+    if (e.element === 'boot' && e.data === 'over') {
       await endBoot($)
+    }
+
+    if (e.element === 'boot' && e.data === 'closing' && (await read($, boot)) === 'playing') {
+      await update($, boot, () => 'closing')
     }
 
     return next(e)

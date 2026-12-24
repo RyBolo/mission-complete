@@ -1,10 +1,10 @@
 import type { ClientModule } from 'claude-code'
 
-import { boot, bootTicks } from './boot'
+import { boot, bootTicks, offAt } from './boot'
 import type { System } from './boot'
 import { TICK_MS } from './frame'
 
-const Startup: ClientModule<System, number> = (system, surface) => {
+const Startup: ClientModule<System & { skip: number }, number> = (system, surface) => {
   const { Box, Text } = surface.elements
   const last = bootTicks(system)
 
@@ -22,12 +22,16 @@ const Startup: ClientModule<System, number> = (system, surface) => {
 
       tick += 1
       surface.setState(tick)
+
+      if (tick >= offAt(system)) {
+        surface.post('closing')
+      }
     })
   }
 
   return (
     <Box flexDirection="column">
-      {boot(surface.isMotionReduced ? last : (surface.state ?? 0), system).map(row => (
+      {boot(surface.isMotionReduced ? last : (surface.state ?? 0), system).slice(system.skip).map(row => (
         <Text wrap="truncate">
           {row.map(({ text, ...style }) => (
             <Text bold {...style}>

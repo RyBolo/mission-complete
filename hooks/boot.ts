@@ -12,11 +12,15 @@ export type System = {
 }
 
 type Color = Run['color']
-type Cell = { text: string; color: Color; backgroundColor: Color }
+/** With no background, the terminal's own shows. */
+type Cell = { text: string; color: Color; backgroundColor?: Color }
 type Canvas = Cell[][]
 
 /** The least room the start-up can be drawn in. */
 export const LEAST = { columns: 60, rows: 14 } as const
+
+/** The rows of Claude Code's own logo, which takes the top as the screen switches off. */
+export const LOGO_ROWS = 3
 
 const BLACK = '#000000'
 const WHITE = '#ffffff'
@@ -29,14 +33,15 @@ const FAINT = '#3a2a18'
 const GREEN = '#5fd38d'
 
 // The start-up, in ticks: a spark opens the screen, a reticle closes in while
-// one check follows another, it locks, the title comes up, all of it fades.
+// one check follows another, it locks, the title comes up, the screen switches off.
 const OPEN_AT = 5
 const AIM_AT = 9
 const CHECKS_AT = 14
 const CHECK_TICKS = 4
 const LOCK_TICKS = 13
 const TITLE_TICKS = 16
-const FADE_TICKS = 13
+const OFF_TICKS = 12
+const LIFT_TICKS = 9
 
 const TITLE = 'M I S S I O N   S T A R T'
 
@@ -107,10 +112,11 @@ const fit = (label: string, value: string, width: number): string[] => {
 
 const lockAt = (system: System): number => CHECKS_AT + (lines(system).length + 1) * CHECK_TICKS
 const titleAt = (system: System): number => lockAt(system) + LOCK_TICKS
-const fadeAt = (system: System): number => titleAt(system) + TITLE_TICKS
+/** The tick from which the screen switches off. */
+export const offAt = (system: System): number => titleAt(system) + TITLE_TICKS
 
-/** The tick by which the screen is black and the start-up is over. */
-export const bootTicks = (system: System): number => fadeAt(system) + FADE_TICKS
+/** The tick by which the screen is off and the start-up is over. */
+export const bootTicks = (system: System): number => offAt(system) + OFF_TICKS + LIFT_TICKS
 
 /** Hazard stripes along the edges and faint marks between them. */
 const backdrop = (on: Canvas, columns: number, rows: number, tick: number): void => {
@@ -276,28 +282,102 @@ const shutter = (on: Canvas, { columns, rows }: System, tick: number): void => {
   })
 }
 
+// The picture's share of its height and width as it collapses, then the share of
+// its width left to the bright line it leaves.
+const SQUEEZE = [
+  [0.8, 1],
+  [0.6, 0.98],
+  [0.42, 0.95],
+  [0.26, 0.9],
+  [0.14, 0.84],
+  [0.07, 0.78],
+] as const
+const LINE = [0.75, 0.5, 0.25, 0.08] as const
+const DOT = [WHITE, DIM] as const
+
+/** An old television switching off: the picture, squashed to a line, then a dot. */
+const switchOff = (picture: Canvas, { columns, rows }: System, at: number): Canvas => {
+  const off = Array.from({ length: rows }, () => Array.from({ length: columns }, (): Cell => ({ text: ' ', color: BLACK })))
+  const middle = Math.floor(rows / 2)
+  const center = Math.floor(columns / 2)
+  const [tall, wide] = SQUEEZE[at] ?? [0, 0]
+
+  if (tall > 0) {
+    const half = Math.max(1, Math.floor((rows / 2) * tall))
+    const reach = Math.floor((columns / 2) * wide)
+    const edge = at < SQUEEZE.length / 2 ? AMBER : WHITE
+
+    // Rows are squashed together; the sides are only cut, so words stay words.
+    for (let y = 1 - half; y < half; y += 1) {
+      const from = picture[middle + Math.trunc((y * rows) / 2 / half)]
+
+      off[middle + y]?.forEach((_, x, row) => {
+        const cell = from?.[x]
+
+        if (cell !== undefined && Math.abs(x - center) < reach) {
+          row[x] = { ...cell }
+        }
+      })
+    }
+
+    write(off, center - reach, middle - half, '━'.repeat(reach * 2), edge)
+    write(off, center - reach, middle + half, '━'.repeat(reach * 2), edge)
+
+    return off
+  }
+
+  const line = LINE[at - SQUEEZE.length]
+  const dot = DOT[at - SQUEEZE.length - LINE.length]
+
+  if (line !== undefined) {
+    const reach = Math.max(2, Math.floor((columns / 2) * line))
+
+    write(off, center - reach, middle, '━'.repeat(reach * 2), WHITE)
+  } else if (dot !== undefined) {
+    write(off, center - 1, middle, '━━', dot)
+  }
+
+  return off
+}
+
+/**
+ * The rows still taken as the screen switches off, so that what sits below comes up
+ * with its lower edge, then glides the rest of the way to under the logo.
+ */
+const roomAt = ({ rows }: System, at: number): number => {
+  const middle = Math.floor(rows / 2)
+  const [tall] = SQUEEZE[at] ?? [0]
+
+  if (at < OFF_TICKS) {
+    return Math.min(rows, middle + 1 + Math.floor((rows / 2) * tall))
+  }
+
+  const left = Math.max(0, 1 - (at - OFF_TICKS + 1) / LIFT_TICKS)
+
+  return LOGO_ROWS + Math.round((middle + 1 - LOGO_ROWS) * left ** 2)
+}
+
 /** Neighbours in one style become one run. */
-const runs = (row: Cell[], fade: number): Run[] => {
-  const merged: Run[] = []
+const runs = (row: Cell[]): Cell[] => {
+  const merged: Cell[] = []
 
   for (const cell of row) {
     const last = merged[merged.length - 1]
-    const backgroundColor = darken(cell.backgroundColor, fade)
     // A blank shows no color of its own, so it joins whatever it follows.
-    const color = cell.text === ' ' && last !== undefined ? last.color : darken(cell.color, fade)
+    const color = cell.text === ' ' && last !== undefined ? last.color : cell.color
 
-    if (last !== undefined && last.color === color && last.backgroundColor === backgroundColor) {
+    if (last !== undefined && last.color === color && last.backgroundColor === cell.backgroundColor) {
       last.text += cell.text
     } else {
-      merged.push({ text: cell.text, color, backgroundColor })
+      merged.push({ ...cell, color })
     }
   }
 
   return merged
 }
 
-/** The start-up at one moment, a row at a time; always the size of its room. */
-export const boot = (tick: number, system: System): Run[][] => {
+/** The start-up at one moment, a row at a time; it fills its room until it switches off. */
+export const boot = (tick: number, system: System): Cell[][] => {
   const { columns, rows } = system
   const on = canvas(columns, rows, PANEL)
   const title = tick - titleAt(system)
@@ -314,7 +394,7 @@ export const boot = (tick: number, system: System): Run[][] => {
     shutter(on, system, tick)
   }
 
-  const fade = (tick - fadeAt(system)) / (FADE_TICKS - 1)
+  const off = tick - offAt(system)
 
-  return on.map(row => runs(row, fade))
+  return (off < 0 ? on : switchOff(on, system, off).slice(0, roomAt(system, off))).map(runs)
 }

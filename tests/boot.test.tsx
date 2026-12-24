@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { LEAST, boot, bootTicks } from '../hooks/boot'
+import { LEAST, LOGO_ROWS, boot, bootTicks, offAt } from '../hooks/boot'
 
 const SYSTEM = { version: '2.1.0', model: 'Opus', plan: 'Max', cwd: '~/work', agent: null }
 
@@ -19,7 +19,6 @@ const LOGO = { type: 'Text', text: /engine logo/ } as const
 
 const engine = (on: On, turns = 0) => {
   on('session.turns', () => ({ value: turns }))
-  on('session.end', () => ({ sessionId: 's1' }))
   on('ui.message', () => ({}))
   on('prompt.edit', (_, e) => ({ text: e.text, cursor: e.cursor }))
   on('ui.render', ($, e) => {
@@ -43,21 +42,20 @@ test('it plays through, then hands over to the logo', async ($, on) => {
   await ui.unmount()
 })
 
-test('the logo keeps the room of the start-up, until the session ends', async ($, on) => {
+test('the logo is in its place, first of all, while the rest switches off', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(welcome())
+  const system = { ...SYSTEM, columns: 120, rows: 30 }
 
-  await ui.advance(8000)
-  expect(await ui.find(LOGO)).toBeDefined()
-  expect(JSON.stringify(await ui.drawn()).includes('"height":27')).toBe(true)
+  await ui.advance((offAt(system) - 4) * 80)
+  expect(await ui.find(LOGO)).toBeUndefined()
+  await ui.advance(8 * 80)
+  expect(await ui.find({ key: 'boot' })).toBeDefined()
+
+  const drawn = JSON.stringify(await ui.drawn())
+
+  expect(drawn.includes('engine logo') && drawn.indexOf('engine logo') < drawn.indexOf('startup.tsx')).toBe(true)
   await ui.unmount()
-
-  await ($ as any).session.end({ reason: 'clear', sessionId: 's1' })
-  const next = await $.ui.mount(welcome())
-
-  expect(await next.find(LOGO)).toBeDefined()
-  expect(JSON.stringify(await next.drawn()).includes('"height":27')).toBe(false)
-  await next.unmount()
 })
 
 test('typing skips it', async ($, on) => {
@@ -97,7 +95,7 @@ for (const room of [LEAST, { columns: 91, rows: 22 }, { columns: 120, rows: 30 }
       for (let tick = 0; tick <= bootTicks(system) + 2; tick += 3) {
         const drawn = boot(tick, system)
 
-        expect(drawn.length).toBe(room.rows)
+        expect(tick < offAt(system) ? drawn.length === room.rows : drawn.length <= room.rows).toBe(true)
         expect(drawn.every(row => row.reduce((sum, run) => sum + [...run.text].length, 0) === room.columns)).toBe(true)
         expect(JSON.stringify(drawn).length + drawn.flat().length * 50 < 100_000).toBe(true)
       }
@@ -105,9 +103,28 @@ for (const room of [LEAST, { columns: 91, rows: 22 }, { columns: 120, rows: 30 }
   })
 }
 
-test('it ends in black', () => {
+test('it switches off like an old television: ever smaller, then nothing', () => {
   const system = { ...SYSTEM, columns: 120, rows: 30 }
-  const colors = new Set(boot(bootTicks(system), system).flat().map(run => run.backgroundColor + run.color))
+  const lit = (tick: number) =>
+    boot(tick, system)
+      .flat()
+      .filter(run => run.backgroundColor !== undefined || run.text.trim() !== '')
+      .reduce((sum, run) => sum + [...run.text].length, 0)
+  const sizes = Array.from({ length: bootTicks(system) - offAt(system) + 1 }, (_, at) => lit(offAt(system) + at))
 
-  expect([...colors]).toEqual(['#000000#000000'])
+  expect(lit(offAt(system) - 1)).toBe(120 * 30)
+  expect(sizes.every((size, at) => at === 0 || size <= (sizes[at - 1] ?? 0))).toBe(true)
+  expect(sizes[sizes.length - 1]).toBe(0)
+})
+
+test('what sits below comes up in small steps, and ends under the logo', () => {
+  for (const rows of [LEAST.rows, 30, 60]) {
+    const system = { ...SYSTEM, columns: 120, rows }
+    const heights = Array.from({ length: bootTicks(system) - offAt(system) + 2 }, (_, at) => boot(offAt(system) - 1 + at, system).length)
+    const steps = heights.slice(1).map((height, at) => (heights[at] ?? 0) - height)
+
+    expect(heights[0]).toBe(rows)
+    expect(heights[heights.length - 1]).toBe(LOGO_ROWS)
+    expect(steps.every(step => step >= 0 && step <= Math.ceil(rows / 7))).toBe(true)
+  }
 })

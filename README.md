@@ -9,8 +9,8 @@ is thinking or working, and makes sure you notice when Claude is done.
 
 **When a session opens** in the terminal, a start-up sequence fills the window above the
 prompt. A targeting reticle closes in while your version, model, plan and folder are checked
-off, then locks on. `MISSION START` comes up, and it all fades to Claude Code's usual logo,
-just above the prompt.
+off, then locks on. `MISSION START` comes up, and the screen switches off like an old
+television, leaving Claude Code's usual logo.
 
 It takes about six seconds. Start typing to skip it. It does not play when you resume a
 conversation, in a window under 60 columns by 24 rows, or with reduced motion on.

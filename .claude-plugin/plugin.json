@@ -1,6 +1,6 @@
 {
   "name": "mission-complete",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "An Armored Core inspired boot screen, a HUD while Claude works, and an alert when it is done.",
   "types": "./types/index.d.ts",
   "userConfig": {
