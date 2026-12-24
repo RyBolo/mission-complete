@@ -24,6 +24,9 @@ const SHADES = {
 // One width, so the line never jumps between phases.
 const BADGES = { thinking: ' ◢ THINKING ◣ ', engaging: ' ◢ ENGAGING ◣ ' } as const
 
+/** The word on Claude Code's own line below the HUD. */
+export const WORDS = { thinking: 'Processing', engaging: 'Executing' } as const
+
 // One width, so the line never jumps.
 const READOUTS = {
   thinking: ['MAIN SYSTEM', 'COMBAT MODE', 'TARGET LOCK'],

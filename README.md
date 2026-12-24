@@ -9,7 +9,8 @@ is thinking or working, and makes sure you notice when Claude is done.
 
 **When a session opens** in the terminal, a start-up sequence fills the window above the
 prompt. A targeting reticle closes in while your version, model, plan and folder are checked
-off, then locks on. `MISSION START` comes up, and it all fades to Claude Code's usual logo.
+off, then locks on. `MISSION START` comes up, and it all fades to Claude Code's usual logo,
+just above the prompt.
 
 It takes about six seconds. Start typing to skip it. It does not play when you resume a
 conversation, in a window under 60 columns by 24 rows, or with reduced motion on.
@@ -23,7 +24,8 @@ conversation, in a window under 60 columns by 24 rows, or with reduced motion on
   grows, turns red at a quarter left, and refills after `/compact` or `/clear`. Claude Code
   may compact on its own before the gauge is empty.
 
-The HUD shows whenever Claude Code shows its spinner, and goes away with it.
+In the terminal, Claude Code's own line below it says `Processing` or `Executing` to match,
+and keeps its time and token count. The HUD shows whenever Claude Code shows its spinner, and goes away with it.
 
 **Under the prompt**, one still line shows the context left, the model and the folder, in
 the terminal. The context turns red at a quarter left. It updates as Claude starts and

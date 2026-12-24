@@ -40,6 +40,26 @@ for (const surface of SURFACES) {
   }
 }
 
+for (const [surface, mode, word] of [
+  ['terminal', 'thinking', 'Processing'],
+  ['terminal', 'tool-use', 'Executing'],
+  ['desktop', 'tool-use', 'Working'],
+  ['vscode', 'thinking', 'Working'],
+] as const) {
+  test(`${surface}, ${mode}: the line below says ${word}`, async ($, on) => {
+    on('ui.render', { component: 'Spinner' }, ($, e) => {
+      const { Text } = $.ui.resolve(e)
+
+      return <Text>{`line: ${e.props.word}`}</Text>
+    })
+
+    const ui = await $.ui.mount({ ...spinner(mode), surface })
+
+    expect((await ui.find({ type: 'Text', text: /^line: / }))?.text).toBe(`line: ${word}`)
+    await ui.unmount()
+  })
+}
+
 for (const surface of ['terminal', 'desktop'] as const) {
   test(`${surface}: the HUD moves and keeps running`, async $ => {
     const ui = await $.ui.mount({ ...spinner('thinking'), surface })

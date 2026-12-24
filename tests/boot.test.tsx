@@ -19,6 +19,7 @@ const LOGO = { type: 'Text', text: /engine logo/ } as const
 
 const engine = (on: On, turns = 0) => {
   on('session.turns', () => ({ value: turns }))
+  on('session.end', () => ({ sessionId: 's1' }))
   on('ui.message', () => ({}))
   on('prompt.edit', (_, e) => ({ text: e.text, cursor: e.cursor }))
   on('ui.render', ($, e) => {
@@ -40,6 +41,23 @@ test('it plays through, then hands over to the logo', async ($, on) => {
   expect(await ui.find({ key: 'boot' })).toBeUndefined()
   expect(await ui.find(LOGO)).toBeDefined()
   await ui.unmount()
+})
+
+test('the logo keeps the room of the start-up, until the session ends', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(welcome())
+
+  await ui.advance(8000)
+  expect(await ui.find(LOGO)).toBeDefined()
+  expect(JSON.stringify(await ui.drawn()).includes('"height":30')).toBe(true)
+  await ui.unmount()
+
+  await ($ as any).session.end({ reason: 'clear', sessionId: 's1' })
+  const next = await $.ui.mount(welcome())
+
+  expect(await next.find(LOGO)).toBeDefined()
+  expect(JSON.stringify(await next.drawn()).includes('"height":30')).toBe(false)
+  await next.unmount()
 })
 
 test('typing skips it', async ($, on) => {

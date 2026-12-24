@@ -5,7 +5,7 @@ import type { Alert } from '../types'
 import { banner, bannerWidth } from './banner'
 import { LEAST } from './boot'
 import { chime, notify } from './chime'
-import { STILL_TICK, WIDTH, frame } from './frame'
+import { STILL_TICK, WIDTH, WORDS, frame } from './frame'
 import { statusBar } from './status'
 
 const CHIME_EVERY_MS = 20_000
@@ -22,6 +22,9 @@ const MOST_COLUMNS = 240
 const MOST_ROWS = 60
 
 let repeat: Timer | undefined
+
+// The rows the start-up took, once it has played in this session.
+let played: number | undefined
 
 const silence = () => {
   repeat?.cancel()
@@ -138,6 +141,7 @@ export const register: Register = (on, options) => {
 
   on('session.end', ($, e, next) => {
     silence()
+    played = undefined
 
     return next(e)
   })
@@ -161,11 +165,22 @@ export const register: Register = (on, options) => {
       return next(e)
     }
 
-    if ((await read($, booted)) || (await hasTurns($))) {
+    const { Box, Client } = $.ui.resolve(e)
+
+    if (await read($, booted)) {
+      // The logo keeps the start-up's room, at its foot, so the prompt stays put.
+      return played === undefined ? next(e) : (
+        <Box flexDirection="column" justifyContent="flex-end" height={Math.min(played, rows)}>
+          {await next(e)}
+        </Box>
+      )
+    }
+
+    if (await hasTurns($)) {
       return next(e)
     }
 
-    const { Client } = $.ui.resolve(e)
+    played = rows
     const system = { version, model, plan, cwd, agent, columns: Math.min(MOST_COLUMNS, columns), rows }
 
     return <Client key="boot" module="./startup.tsx" props={system} width={system.columns} height={rows} />
@@ -237,7 +252,9 @@ export const register: Register = (on, options) => {
     const { mode } = e.props
     const phase = mode === 'thinking' || mode === 'requesting' ? 'thinking' : 'engaging'
     const status = { phase, used: (await contextUsed($)) ?? 0 } as const
-    const spinner = await next(e)
+    // Elsewhere the word already names the step, such as the file being written.
+    const word = e.surface === 'terminal' ? WORDS[phase] : e.props.word
+    const spinner = await next({ ...e, props: { ...e.props, word } })
 
     // The HUD sits on its own row, so a narrow window keeps the spinner whole.
     if (e.surface === 'terminal' || e.surface === 'desktop') {
