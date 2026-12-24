@@ -1,0 +1,5 @@
+{
+  "name": "thinking-badge",
+  "owner": { "name": "ryanjboulding" },
+  "plugins": [{ "name": "thinking-badge", "source": "./" }]
+}

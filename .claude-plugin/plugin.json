@@ -1,0 +1,5 @@
+{
+  "name": "thinking-badge",
+  "version": "0.1.0",
+  "description": "Shows a bright THINKING badge beside the spinner while Claude is thinking."
+}
