@@ -1,19 +1,20 @@
 # mission-complete
 
 A Claude Code mod with a cockpit HUD, inspired by Armored Core. It shows you when Claude
-is thinking, and makes sure you notice when Claude is done.
+is thinking or working, and makes sure you notice when Claude is done.
 
 ![Illustration of the thinking HUD and the mission complete banner](docs/preview.svg)
 
 ## What it does
 
-**While Claude is thinking or about to reply**, a HUD line appears above the spinner.
+**While Claude is working**, a HUD line appears above the spinner.
 
-- The `THINKING` badge pulses red.
-- The readout types itself in: `MAIN SYSTEM`, `COMBAT MODE`, `TARGET LOCK`.
+- The badge pulses red and says `THINKING` while Claude is thinking or about to reply.
+- It pulses blue and says `ENGAGING` while Claude is writing or running tools.
+- The readout types itself in, such as `MAIN SYSTEM` or `ORDERS SENT`.
 - The `EN` gauge drains and recharges. It is decoration and measures nothing.
 
-The HUD goes away when Claude starts writing, runs a tool or finishes.
+The HUD shows whenever Claude Code shows its spinner, and goes away with it.
 
 **When Claude finishes**, a flashing `MISSION COMPLETE` banner appears above the prompt,
 or `MISSION FAILED` if the turn ended without an answer, such as on an error. It stays
@@ -109,8 +110,7 @@ claude plugin test ./mission-complete
 
 ## Troubleshooting
 
-- **No HUD:** it shows only while Claude is thinking or about to reply, so a quick answer
-  may flash past. Check that `claude plugin list` shows the mod as enabled.
+- **No HUD:** it shows only while the spinner does, so a quick answer may flash past. Check that `claude plugin list` shows the mod as enabled.
 - **No sound:** sound is off by default, and plays on Windows only.
 - **Everything appears twice:** the mod is loaded twice, usually an installed copy plus a
   `--plugin-dir` one. Turn one of them off.

@@ -1,8 +1,9 @@
 import type { ClientModule } from 'claude-code'
 
 import { STILL_TICK, TICK_MS, frame } from './frame'
+import type { Phase } from './frame'
 
-const Hud: ClientModule<null, number> = (_, surface) => {
+const Hud: ClientModule<Phase, number> = (phase, surface) => {
   const { Text } = surface.elements
 
   if (surface.state === undefined) {
@@ -19,7 +20,7 @@ const Hud: ClientModule<null, number> = (_, surface) => {
 
   return (
     <Text>
-      {frame(tick).map(({ text, ...style }) => (
+      {frame(tick, phase).map(({ text, ...style }) => (
         <Text bold {...style}>
           {text}
         </Text>

@@ -14,10 +14,11 @@ const spinner = (mode: (typeof MODES)[number]) =>
   }) as const
 
 const HUD = { type: 'Text', text: /THINKING/ } as const
+const ENGAGING = { type: 'Text', text: /ENGAGING/ } as const
 
 for (const surface of SURFACES) {
   for (const mode of MODES) {
-    test(`${surface}, ${mode}: HUD only while thinking or waiting to reply, spinner kept`, async ($, on) => {
+    test(`${surface}, ${mode}: the HUD names the phase, spinner kept`, async ($, on) => {
       on('ui.render', ($, e) => {
         const { Text } = $.ui.resolve(e)
 
@@ -26,11 +27,13 @@ for (const surface of SURFACES) {
 
       const ui = await $.ui.mount({ ...spinner(mode), surface })
       const isAnimated = (await ui.find({ key: 'hud' })) !== undefined
-      const hud = await ui.find(isAnimated ? { ...HUD, in: 'hud' } : HUD)
-      const isExpected = mode === 'thinking' || mode === 'requesting'
+      const isThinking = mode === 'thinking' || mode === 'requesting'
+      const [shown, hidden] = isThinking ? [HUD, ENGAGING] : [ENGAGING, HUD]
+      const within = isAnimated ? ({ in: 'hud' } as const) : {}
 
-      expect(hud !== undefined).toBe(isExpected)
-      expect(isAnimated).toBe(isExpected && surface !== 'vscode')
+      expect(await ui.find({ ...shown, ...within })).toBeDefined()
+      expect(await ui.find({ ...hidden, ...within })).toBeUndefined()
+      expect(isAnimated).toBe(surface !== 'vscode')
       expect(await ui.find({ type: 'Text', text: /engine spinner/ })).toBeDefined()
       await ui.unmount()
     })
@@ -55,9 +58,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
 test('every frame has one width, and the gauge stays in range', () => {
   for (let tick = 0; tick < 1000; tick += 1) {
-    const text = frame(tick).map(run => run.text).join('')
+    for (const phase of ['thinking', 'engaging'] as const) {
+      const text = frame(tick, phase).map(run => run.text).join('')
 
-    expect([...text].length).toBe(WIDTH)
+      expect([...text].length).toBe(WIDTH)
+    }
+
     expect(energy(tick) >= 0 && energy(tick) <= 8).toBe(true)
   }
 })

@@ -150,13 +150,9 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     // 'requesting' is the wait before Claude's reply starts: to the person
-    // watching, that is thinking too. Writing and running tools are not.
+    // watching, that is thinking too. Writing and running tools are engaging.
     const { mode } = e.props
-
-    if (mode !== 'thinking' && mode !== 'requesting') {
-      return next(e)
-    }
-
+    const phase = mode === 'thinking' || mode === 'requesting' ? 'thinking' : 'engaging'
     const spinner = await next(e)
 
     // The HUD sits on its own row, so a narrow window keeps the spinner whole.
@@ -165,7 +161,7 @@ export const register: Register = (on, options) => {
 
       return (
         <Box flexDirection="column">
-          <Client key="hud" module="./hud.tsx" props={null} width={WIDTH} height={1} />
+          <Client key="hud" module="./hud.tsx" props={phase} width={WIDTH} height={1} />
           {spinner}
         </Box>
       )
@@ -177,7 +173,7 @@ export const register: Register = (on, options) => {
     return (
       <Box flexDirection="column">
         <Text>
-          {frame(STILL_TICK).map(({ text, ...style }) => (
+          {frame(STILL_TICK, phase).map(({ text, ...style }) => (
             <Text bold {...style}>
               {text}
             </Text>
