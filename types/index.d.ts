@@ -3,6 +3,6 @@ export type Alert = 'complete' | 'failed'
 
 declare module 'claude-code' {
   interface PluginState {
-    'mission-complete': { alert: Alert | null }
+    'mission-complete': { alert: Alert | null; booted: boolean }
   }
 }

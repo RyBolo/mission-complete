@@ -1,5 +1,5 @@
 {
   "name": "mission-complete",
-  "owner": { "name": "ryanjboulding" },
+  "owner": { "name": "RyBolo" },
   "plugins": [{ "name": "mission-complete", "source": "./" }]
 }

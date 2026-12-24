@@ -32,7 +32,9 @@ const READOUTS = {
 const READOUT_TICKS = 24
 
 const GAUGE = 8
-const LOW = 2 // cells: a quarter of the context left
+
+/** The percent of the context left from which it shows as running low. */
+export const LOW_PERCENT = 25
 
 /** How many gauge cells are lit: the context left, empty only when none is. */
 export const energy = (used: number): number =>
@@ -48,7 +50,7 @@ export const frame = (tick: number, { phase, used }: Status): Run[] => {
   const typed = tick % READOUT_TICKS
   const shown = typed < readout.length ? `${readout.slice(0, typed)}█` : readout
   const lit = energy(used)
-  const charge = lit <= LOW ? WARNING : AMBER
+  const charge = 100 - used <= LOW_PERCENT ? WARNING : AMBER
 
   return [
     { text: BADGES[phase], color: WHITE, backgroundColor: shade },

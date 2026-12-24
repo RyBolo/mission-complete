@@ -7,6 +7,13 @@ is thinking or working, and makes sure you notice when Claude is done.
 
 ## What it does
 
+**When a session opens** in the terminal, a start-up sequence fills the window above the
+prompt. A targeting reticle closes in while your version, model, plan and folder are checked
+off, then locks on. `MISSION START` comes up, and it all fades to Claude Code's usual logo.
+
+It takes about six seconds. Start typing to skip it. It does not play when you resume a
+conversation, in a window under 60 columns by 24 rows, or with reduced motion on.
+
 **While Claude is working**, a HUD line appears above the spinner.
 
 - The badge pulses red and says `THINKING` while Claude is thinking or about to reply.
@@ -18,6 +25,10 @@ is thinking or working, and makes sure you notice when Claude is done.
 
 The HUD shows whenever Claude Code shows its spinner, and goes away with it.
 
+**Under the prompt**, one still line shows the context left, the model and the folder, in
+the terminal. The context turns red at a quarter left. It updates as Claude starts and
+finishes, and steps aside if you have a status line of your own.
+
 **When Claude finishes**, a flashing `MISSION COMPLETE` banner appears above the prompt,
 or `MISSION FAILED` if the turn ended without an answer, such as on an error. It stays
 until you type, send a message or press **Dismiss**. It does not appear when you
@@ -28,17 +39,17 @@ interrupt Claude yourself, or when only a subagent finishes.
 At the prompt of a Claude Code terminal session:
 
 ```
-/plugin install mission-complete --marketplace ryanjboulding/mission-complete
+/plugin install mission-complete --marketplace RyBolo/mission-complete
 ```
 
 Or from a shell:
 
 ```
-claude plugin install mission-complete --marketplace ryanjboulding/mission-complete
+claude plugin install mission-complete --marketplace RyBolo/mission-complete
 ```
 
 In the desktop app, click **+** next to the prompt box, then **Plugins**, then
-**Add marketplace** with `ryanjboulding/mission-complete`, then **Add plugin**.
+**Add marketplace** with `RyBolo/mission-complete`, then **Add plugin**.
 
 Sessions that were already open need a restart to pick it up.
 
@@ -56,11 +67,11 @@ repeats until you interact. The chime plays on Windows only.
 
 ## Where it works
 
-| | HUD and banner | Chime |
-| --- | --- | --- |
-| Terminal | Animated | Windows only |
-| Desktop app | Animated | Windows only |
-| VS Code | Still | Windows only |
+| | Boot screen | HUD and banner | Chime |
+| --- | --- | --- | --- |
+| Terminal | Animated | Animated | Windows only |
+| Desktop app | No | Animated | Windows only |
+| VS Code | No | Still | Windows only |
 
 With reduced motion turned on, nothing animates. It has been used in a terminal on
 Windows; the other surfaces are covered by the automated tests only. Built with
@@ -73,7 +84,9 @@ This mod has no tool hooks. It:
 
 - watches for turns starting and ending, window focus, and edits to the prompt box, only
   to know when to show or clear the banner. It does not read, store or send what you type;
-- reads how full the context window is, for the gauge;
+- reads the version, model, plan and folder that the logo shows, for the boot screen;
+- reads how full the context window is, for the gauge and the status bar, and the model and
+  folder for the status bar;
 - makes no network requests;
 - runs one program, `powershell.exe`, to beep, and only when **Alert sound** is on.
 
@@ -94,6 +107,8 @@ claude plugin uninstall mission-complete@mission-complete
 | To change | Edit |
 | --- | --- |
 | HUD words, colors and speed | `hooks/frame.ts` |
+| Boot screen words, colors and speed | `hooks/boot.ts` |
+| Status bar | `hooks/status.ts` |
 | Banner words, colors and flash rate | `hooks/banner.ts` |
 | Chime notes and notification text | `hooks/chime.ts` |
 | How often the chime repeats, and when the banner shows | `hooks/register.tsx` |

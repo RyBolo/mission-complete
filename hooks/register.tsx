@@ -3,13 +3,23 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Alert } from '../types'
 import { banner, bannerWidth } from './banner'
+import { LEAST } from './boot'
 import { chime, notify } from './chime'
 import { STILL_TICK, WIDTH, frame } from './frame'
+import { statusBar } from './status'
 
 const CHIME_EVERY_MS = 20_000
 const MOST_CHIMES = 15 // about five minutes, then the banner waits in silence
 
 const pending = atom({ plugin: 'mission-complete', key: 'alert' } as const, null)
+
+const booted = atom({ plugin: 'mission-complete', key: 'booted' } as const, false)
+
+// Rows the start-up leaves for the prompt and what sits around it. Were the
+// logo's first row to scroll away, Claude Code would stop redrawing it.
+const PROMPT_ROWS = 10
+const MOST_COLUMNS = 240
+const MOST_ROWS = 60
 
 let repeat: Timer | undefined
 
@@ -23,6 +33,22 @@ const acknowledge = async ($: EngineInterface) => {
 
   if ((await read($, pending)) !== null) {
     await update($, pending, () => null)
+  }
+}
+
+/** Ends the start-up for good, so the logo takes its place. */
+const endBoot = async ($: EngineInterface) => {
+  if (!(await read($, booted))) {
+    await update($, booted, () => true)
+  }
+}
+
+/** Whether a conversation is already on screen, as after a resume. */
+const hasTurns = async ($: EngineInterface): Promise<boolean> => {
+  try {
+    return (await $.session.turns()) > 0
+  } catch {
+    return false
   }
 }
 
@@ -57,12 +83,12 @@ const raise = async ($: EngineInterface, alert: Alert, hasSound: boolean) => {
   })
 }
 
-/** The percent of the context window filled; 0 until a response has measured it. */
-const contextUsed = async ($: EngineInterface): Promise<number> => {
+/** The percent of the context window filled; undefined until a response has measured it. */
+const contextUsed = async ($: EngineInterface): Promise<number | undefined> => {
   try {
-    return (await $.session.usage()).context.percent ?? 0
+    return (await $.session.usage()).context.percent
   } catch {
-    return 0 // a gauge is no reason to lose the spinner
+    return undefined // a gauge is no reason to lose the spinner
   }
 }
 
@@ -90,6 +116,7 @@ export const register: Register = (on, options) => {
   // Typing, sending and a new turn each say the person (or the work) is back.
   on('prompt.edit', async ($, e, next) => {
     void acknowledge($)
+    void endBoot($)
 
     return next(e)
   })
@@ -103,6 +130,7 @@ export const register: Register = (on, options) => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       await acknowledge($)
+      await endBoot($)
     }
 
     return next(e)
@@ -118,6 +146,34 @@ export const register: Register = (on, options) => {
   on('state.set', { plugin: 'engine', key: 'focus' }, ($, e, next) => {
     if (e.value === 'focused') {
       silence()
+    }
+
+    return next(e)
+  })
+
+  on('ui.render', { component: 'Welcome' }, async ($, e, next) => {
+    const { isLive, version, model, plan, cwd, agent } = e.props
+    const columns = e.viewport?.columns ?? 0
+    const rows = Math.min(MOST_ROWS, (e.viewport?.rows ?? 0) - PROMPT_ROWS)
+
+    // A copy (an export, a preview) is no start-up.
+    if (e.surface !== 'terminal' || !isLive || columns < LEAST.columns || rows < LEAST.rows) {
+      return next(e)
+    }
+
+    if ((await read($, booted)) || (await hasTurns($))) {
+      return next(e)
+    }
+
+    const { Client } = $.ui.resolve(e)
+    const system = { version, model, plan, cwd, agent, columns: Math.min(MOST_COLUMNS, columns), rows }
+
+    return <Client key="boot" module="./startup.tsx" props={system} width={system.columns} height={rows} />
+  })
+
+  on('ui.message', async ($, e, next) => {
+    if (e.element === 'boot') {
+      await endBoot($)
     }
 
     return next(e)
@@ -157,12 +213,30 @@ export const register: Register = (on, options) => {
     )
   })
 
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    // A status line of the person's own, or their organization's, wins.
+    if (e.surface !== 'terminal' || e.props.text !== null || e.props.isManaged || e.props.maxRows < 1) {
+      return next(e)
+    }
+
+    const [used, model, cwd] = await Promise.all([contextUsed($), $.session.model(), $.session.cwd()])
+    const { Text } = $.ui.resolve(e)
+
+    return (
+      <Text wrap="truncate">
+        {statusBar({ used, model, cwd, columns: e.props.columns }).map(({ text, color }) => (
+          <Text color={color}>{text}</Text>
+        ))}
+      </Text>
+    )
+  })
+
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     // 'requesting' is the wait before Claude's reply starts: to the person
     // watching, that is thinking too. Writing and running tools are engaging.
     const { mode } = e.props
     const phase = mode === 'thinking' || mode === 'requesting' ? 'thinking' : 'engaging'
-    const status = { phase, used: await contextUsed($) } as const
+    const status = { phase, used: (await contextUsed($)) ?? 0 } as const
     const spinner = await next(e)
 
     // The HUD sits on its own row, so a narrow window keeps the spinner whole.

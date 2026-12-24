@@ -1,7 +1,7 @@
 {
   "name": "mission-complete",
-  "version": "0.7.0",
-  "description": "An Armored Core inspired HUD while Claude works, and an alert when it is done.",
+  "version": "0.8.0",
+  "description": "An Armored Core inspired boot screen, a HUD while Claude works, and an alert when it is done.",
   "types": "./types/index.d.ts",
   "userConfig": {
     "sound": {
@@ -13,6 +13,6 @@
   },
   "license": "MIT",
   "author": {
-    "name": "ryanjboulding"
+    "name": "RyBolo"
   }
 }
