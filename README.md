@@ -3,7 +3,7 @@
 A Claude Code mod with a cockpit HUD, inspired by Armored Core. It shows you when Claude
 is thinking or working, and makes sure you notice when Claude is done.
 
-![Illustration of the thinking HUD and the mission complete banner](docs/preview.svg)
+![The start-up: a reticle locks on while the session is checked off, MISSION START comes up, and the screen switches off](docs/startup.svg)
 
 ## What it does
 
@@ -14,6 +14,8 @@ television, leaving Claude Code's usual logo.
 
 It takes about six seconds. Start typing to skip it. It does not play when you resume a
 conversation, in a window under 60 columns by 24 rows, or with reduced motion on.
+
+![Illustration of the thinking HUD and the mission complete banner](docs/hud.svg)
 
 **While Claude is working**, a HUD line appears above the spinner.
 
