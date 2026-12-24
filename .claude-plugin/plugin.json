@@ -10,5 +10,9 @@
       "description": "Chime and send a notification when Claude finishes, repeating until you are back.",
       "default": false
     }
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ryanjboulding"
   }
 }

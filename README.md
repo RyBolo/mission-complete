@@ -119,3 +119,7 @@ claude plugin test ./thinking-badge
 
 A fan project. Not affiliated with or endorsed by FromSoftware or Bandai Namco.
 Armored Core is a trademark of its respective owner.
+
+## License
+
+[MIT](LICENSE)
