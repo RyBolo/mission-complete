@@ -4,6 +4,9 @@ export type Run = { text: string; color: `#${string}`; backgroundColor: `#${stri
 /** What Claude is doing: thinking, or writing and running tools. */
 export type Phase = 'thinking' | 'engaging'
 
+/** What the HUD shows; `used` is the percent of the context window filled. */
+export type Status = { phase: Phase; used: number }
+
 export const TICK_MS = 80
 
 const WHITE = '#ffffff'
@@ -29,20 +32,14 @@ const READOUTS = {
 const READOUT_TICKS = 24
 
 const GAUGE = 8
-const DRAIN_TICKS = 32
-const RECHARGE_TICKS = 12
+const LOW = 2 // cells: a quarter of the context left
 
-/** How many gauge cells are lit: a slow drain, then a quick recharge. */
-export const energy = (tick: number): number => {
-  const at = tick % (DRAIN_TICKS + RECHARGE_TICKS)
-
-  return at < DRAIN_TICKS
-    ? GAUGE - Math.floor((at * GAUGE) / DRAIN_TICKS)
-    : Math.floor(((at - DRAIN_TICKS) * GAUGE) / RECHARGE_TICKS)
-}
+/** How many gauge cells are lit: the context left, empty only when none is. */
+export const energy = (used: number): number =>
+  Math.min(GAUGE, Math.max(0, Math.ceil(((100 - used) * GAUGE) / 100)))
 
 /** The whole HUD line at one moment; always the same width. */
-export const frame = (tick: number, phase: Phase): Run[] => {
+export const frame = (tick: number, { phase, used }: Status): Run[] => {
   const shades = SHADES[phase]
   const readouts = READOUTS[phase]
   const shade = shades[Math.floor(tick / 2) % shades.length] ?? shades[0]
@@ -50,8 +47,8 @@ export const frame = (tick: number, phase: Phase): Run[] => {
   // Each readout types itself in behind a block cursor.
   const typed = tick % READOUT_TICKS
   const shown = typed < readout.length ? `${readout.slice(0, typed)}█` : readout
-  const lit = energy(tick)
-  const charge = lit <= 2 ? WARNING : AMBER
+  const lit = energy(used)
+  const charge = lit <= LOW ? WARNING : AMBER
 
   return [
     { text: BADGES[phase], color: WHITE, backgroundColor: shade },
@@ -64,4 +61,4 @@ export const frame = (tick: number, phase: Phase): Run[] => {
 /** The moment shown where nothing moves: a readout fully typed out. */
 export const STILL_TICK = READOUTS.thinking[0].length
 
-export const WIDTH = [...frame(0, 'thinking').map(run => run.text).join('')].length
+export const WIDTH = [...frame(0, { phase: 'thinking', used: 0 }).map(run => run.text).join('')].length

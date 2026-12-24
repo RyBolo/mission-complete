@@ -57,6 +57,15 @@ const raise = async ($: EngineInterface, alert: Alert, hasSound: boolean) => {
   })
 }
 
+/** The percent of the context window filled; 0 until a response has measured it. */
+const contextUsed = async ($: EngineInterface): Promise<number> => {
+  try {
+    return (await $.session.usage()).context.percent ?? 0
+  } catch {
+    return 0 // a gauge is no reason to lose the spinner
+  }
+}
+
 export const register: Register = (on, options) => {
   const hasSound = options.sound === true
   let isInteractive = false
@@ -153,6 +162,7 @@ export const register: Register = (on, options) => {
     // watching, that is thinking too. Writing and running tools are engaging.
     const { mode } = e.props
     const phase = mode === 'thinking' || mode === 'requesting' ? 'thinking' : 'engaging'
+    const status = { phase, used: await contextUsed($) } as const
     const spinner = await next(e)
 
     // The HUD sits on its own row, so a narrow window keeps the spinner whole.
@@ -161,7 +171,7 @@ export const register: Register = (on, options) => {
 
       return (
         <Box flexDirection="column">
-          <Client key="hud" module="./hud.tsx" props={phase} width={WIDTH} height={1} />
+          <Client key="hud" module="./hud.tsx" props={status} width={WIDTH} height={1} />
           {spinner}
         </Box>
       )
@@ -173,7 +183,7 @@ export const register: Register = (on, options) => {
     return (
       <Box flexDirection="column">
         <Text>
-          {frame(STILL_TICK, phase).map(({ text, ...style }) => (
+          {frame(STILL_TICK, status).map(({ text, ...style }) => (
             <Text bold {...style}>
               {text}
             </Text>

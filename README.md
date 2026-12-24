@@ -12,7 +12,9 @@ is thinking or working, and makes sure you notice when Claude is done.
 - The badge pulses red and says `THINKING` while Claude is thinking or about to reply.
 - It pulses blue and says `ENGAGING` while Claude is writing or running tools.
 - The readout types itself in, such as `MAIN SYSTEM` or `ORDERS SENT`.
-- The `EN` gauge drains and recharges. It is decoration and measures nothing.
+- The `EN` gauge is the context window Claude has left. It drains as the conversation
+  grows, turns red at a quarter left, and refills after `/compact` or `/clear`. Claude Code
+  may compact on its own before the gauge is empty.
 
 The HUD shows whenever Claude Code shows its spinner, and goes away with it.
 
@@ -71,6 +73,7 @@ This mod has no tool hooks. It:
 
 - watches for turns starting and ending, window focus, and edits to the prompt box, only
   to know when to show or clear the banner. It does not read, store or send what you type;
+- reads how full the context window is, for the gauge;
 - makes no network requests;
 - runs one program, `powershell.exe`, to beep, and only when **Alert sound** is on.
 
@@ -110,7 +113,8 @@ claude plugin test ./mission-complete
 
 ## Troubleshooting
 
-- **No HUD:** it shows only while the spinner does, so a quick answer may flash past. Check that `claude plugin list` shows the mod as enabled.
+- **No HUD:** it shows only while the spinner does, so a quick answer may flash past. Check
+  that `claude plugin list` shows the mod as enabled.
 - **No sound:** sound is off by default, and plays on Windows only.
 - **Everything appears twice:** the mod is loaded twice, usually an installed copy plus a
   `--plugin-dir` one. Turn one of them off.

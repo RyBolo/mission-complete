@@ -56,14 +56,38 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-test('every frame has one width, and the gauge stays in range', () => {
-  for (let tick = 0; tick < 1000; tick += 1) {
-    for (const phase of ['thinking', 'engaging'] as const) {
-      const text = frame(tick, phase).map(run => run.text).join('')
+for (const surface of SURFACES) {
+  test(`${surface}: the gauge follows the context, and is full before it is measured`, async ($, on) => {
+    let percent: number | undefined
 
-      expect([...text].length).toBe(WIDTH)
+    on('session.usage', () => ({
+      value: { startedAt: 0, context: { window: 200_000, percent }, rateLimits: {}, cost: { usd: 0 } } as any,
+    }))
+
+    for (const [used, cells] of [[undefined, 8], [50, 4], [90, 1], [100, 0]] as const) {
+      percent = used
+      const ui = await $.ui.mount({ ...spinner('thinking'), surface })
+      const within = surface === 'vscode' ? {} : ({ in: 'hud' } as const)
+      const text = (await ui.find({ ...HUD, ...within }))?.text ?? ''
+
+      expect(text.includes('EN ' + '▰'.repeat(cells) + '▱'.repeat(8 - cells))).toBe(true)
+      await ui.unmount()
     }
+  })
+}
 
-    expect(energy(tick) >= 0 && energy(tick) <= 8).toBe(true)
+test('the gauge drains to empty only when no context is left', () => {
+  expect([0, 12, 13, 50, 75, 99, 100].map(energy)).toEqual([8, 8, 7, 4, 2, 1, 0])
+})
+
+test('every frame has one width', () => {
+  for (let tick = 0; tick < 200; tick += 1) {
+    for (const phase of ['thinking', 'engaging'] as const) {
+      for (const used of [0, 50, 100]) {
+        const text = frame(tick, { phase, used }).map(run => run.text).join('')
+
+        expect([...text].length).toBe(WIDTH)
+      }
+    }
   }
 })

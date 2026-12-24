@@ -1,6 +1,6 @@
 {
   "name": "mission-complete",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "An Armored Core inspired HUD while Claude works, and an alert when it is done.",
   "types": "./types/index.d.ts",
   "userConfig": {
