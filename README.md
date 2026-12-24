@@ -1,30 +1,24 @@
 # thinking-badge
 
-A small Claude Code mod that shows an animated HUD line, inspired by Armored Core,
-above the spinner while Claude is thinking or about to reply:
+A Claude Code mod with a cockpit HUD, inspired by Armored Core. It shows you when Claude
+is thinking, and makes sure you notice when Claude is done.
 
-```
- ◢ THINKING ◣  COMBAT MODE EN ▰▰▰▰▰▱▱▱
-```
+![Illustration of the thinking HUD and the mission complete banner](docs/preview.svg)
 
-The badge pulses red, the readout types itself in, and the energy gauge drains and
-recharges. The gauge is decoration: it measures nothing. The HUD goes away when Claude
-starts writing, runs a tool or finishes. It holds still in VS Code and when reduced
-motion is on.
+## What it does
 
-When Claude finishes, a flashing banner appears above the prompt:
+**While Claude is thinking or about to reply**, a HUD line appears above the spinner.
 
-```
- ◢◤◢◤◢◤   MISSION COMPLETE   ◢◤◢◤◢◤ AWAITING ORDERS
-```
+- The `THINKING` badge pulses red.
+- The readout types itself in: `MAIN SYSTEM`, `COMBAT MODE`, `TARGET LOCK`.
+- The `EN` gauge drains and recharges. It is decoration and measures nothing.
 
-(`MISSION FAILED` if the turn ended in an error.) It stays until you type, send a
-message or press Dismiss.
+The HUD goes away when Claude starts writing, runs a tool or finishes.
 
-The alert is silent by default. Turn on **Alert sound** in `/config` to add a chime that
-repeats every 20 seconds, up to 15 times, until you come back to the window. The chime is
-Windows only and uses PowerShell's console beep; on any system the setting also sends a
-notification if your terminal is set up for it.
+**When Claude finishes**, a flashing `MISSION COMPLETE` banner appears above the prompt,
+or `MISSION FAILED` if the turn ended without an answer, such as on an error. It stays
+until you type, send a message or press **Dismiss**. It does not appear when you
+interrupt Claude yourself, or when only a subagent finishes.
 
 ## Install
 
@@ -34,25 +28,94 @@ At the prompt of a Claude Code terminal session:
 /plugin install thinking-badge --marketplace ryanjboulding/thinking-badge
 ```
 
-From a shell:
+Or from a shell:
 
 ```
 claude plugin install thinking-badge --marketplace ryanjboulding/thinking-badge
 ```
 
-This repository is private, so installing needs GitHub access to it and a git
-credential for github.com on your computer (`gh auth login`, then `gh auth setup-git`).
+In the desktop app, click **+** next to the prompt box, then **Plugins**, then
+**Add marketplace** with `ryanjboulding/thinking-badge`, then **Add plugin**.
 
-## Change the look
+Sessions that were already open need a restart to pick it up.
 
-The words, colors and timing of the HUD are in `hooks/frame.ts`,
-the banner is in `hooks/banner.ts`, the notes are in `hooks/chime.ts`, and how often the
-chime repeats is at the top of `hooks/register.tsx`.
+## Settings
 
-## Test
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Alert sound | Off | Plays a chime when Claude finishes and sends a notification through your terminal, if it is set up for that |
+
+Change it in `/config`, or with `/plugin configure thinking-badge@thinking-badge`.
+
+If you are away from the window, the chime repeats every 20 seconds, up to 15 times,
+until you come back or interact. If your terminal does not report window focus, it
+repeats until you interact. The chime plays on Windows only.
+
+## Where it works
+
+| | HUD and banner | Chime |
+| --- | --- | --- |
+| Terminal | Animated | Windows only |
+| Desktop app | Animated | Windows only |
+| VS Code | Still | Windows only |
+
+With reduced motion turned on, nothing animates. It has been used in a terminal on
+Windows; the other surfaces are covered by the automated tests only. Built with
+Claude Code 2.1.357.
+
+## What it can access
+
+Claude Code may warn on install that the mod's hooks could approve or rewrite tool calls.
+This mod has no tool hooks. It:
+
+- watches for turns starting and ending, window focus, and edits to the prompt box, only
+  to know when to show or clear the banner. It does not read, store or send what you type;
+- makes no network requests;
+- runs one program, `powershell.exe`, to beep, and only when **Alert sound** is on.
+
+## Update or remove
 
 ```
-claude plugin test .
+claude plugin marketplace update thinking-badge
+claude plugin update thinking-badge@thinking-badge
 ```
 
-A fan project, not affiliated with FromSoftware or Bandai Namco.
+```
+claude plugin disable thinking-badge@thinking-badge
+claude plugin uninstall thinking-badge@thinking-badge
+```
+
+## Make it yours
+
+| To change | Edit |
+| --- | --- |
+| HUD words, colors and speed | `hooks/frame.ts` |
+| Banner words, colors and flash rate | `hooks/banner.ts` |
+| Chime notes and notification text | `hooks/chime.ts` |
+| How often the chime repeats, and when the banner shows | `hooks/register.tsx` |
+
+Clone the repository, then try your copy in a session of its own:
+
+```
+claude --plugin-dir ./thinking-badge
+```
+
+Check it before you share it:
+
+```
+claude plugin validate ./thinking-badge
+claude plugin test ./thinking-badge
+```
+
+## Troubleshooting
+
+- **No HUD:** it shows only while Claude is thinking or about to reply, so a quick answer
+  may flash past. Check that `claude plugin list` shows the mod as enabled.
+- **No sound:** sound is off by default, and plays on Windows only.
+- **Everything appears twice:** the mod is loaded twice, usually an installed copy plus a
+  `--plugin-dir` one. Turn one of them off.
+
+## Credits
+
+A fan project. Not affiliated with or endorsed by FromSoftware or Bandai Namco.
+Armored Core is a trademark of its respective owner.
