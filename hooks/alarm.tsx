@@ -1,10 +1,10 @@
 import type { ClientModule } from 'claude-code'
 
-import type { Alert } from '../types'
 import { banner } from './banner'
+import type { Banner } from './banner'
 import { TICK_MS } from './frame'
 
-const Alarm: ClientModule<Alert, number> = (alert, surface) => {
+const Alarm: ClientModule<Banner, number> = (shown, surface) => {
   const { Text } = surface.elements
 
   if (surface.state === undefined) {
@@ -19,7 +19,7 @@ const Alarm: ClientModule<Alert, number> = (alert, surface) => {
 
   return (
     <Text>
-      {banner(alert, surface.isMotionReduced ? 0 : (surface.state ?? 0)).map(({ text, ...style }) => (
+      {banner(shown, surface.isMotionReduced ? 0 : (surface.state ?? 0)).map(({ text, ...style }) => (
         <Text bold {...style}>
           {text}
         </Text>

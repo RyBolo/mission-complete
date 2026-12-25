@@ -1,17 +1,23 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, Timer } from 'claude-code'
+import type { ElementTable, EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Alert } from '../types'
-import { banner, bannerWidth } from './banner'
+import { PERMISSION, QUESTION, banner, bannerWidth } from './banner'
+import type { Banner } from './banner'
 import { LEAST, LOGO_ROWS } from './boot'
 import { chime, notify } from './chime'
 import { STILL_TICK, WIDTH, WORDS, WORDS_END, frame } from './frame'
+import { reportLine } from './report'
 import { statusBar } from './status'
 
 const CHIME_EVERY_MS = 20_000
 const MOST_CHIMES = 15 // about five minutes, then the banner waits in silence
 
 const pending = atom({ plugin: 'mission-complete', key: 'alert' } as const, null)
+
+const report = atom({ plugin: 'mission-complete', key: 'report' } as const, null)
+
+const waiting = atom({ plugin: 'mission-complete', key: 'waiting' } as const, false)
 
 const boot = atom({ plugin: 'mission-complete', key: 'boot' } as const, 'playing')
 
@@ -20,6 +26,9 @@ const boot = atom({ plugin: 'mission-complete', key: 'boot' } as const, 'playing
 const PROMPT_ROWS = 10
 const MOST_COLUMNS = 240
 const MOST_ROWS = 60
+
+// What Dismiss takes beside the banner, the gap included.
+const DISMISS_COLUMNS = 12
 
 let repeat: Timer | undefined
 
@@ -92,9 +101,22 @@ const contextUsed = async ($: EngineInterface): Promise<number | undefined> => {
   }
 }
 
+/** A banner that holds still, for where nothing can animate. */
+const still = (Text: ElementTable['Text'], shown: Banner) => (
+  <Text>
+    {banner(shown, 0).map(({ text, ...style }) => (
+      <Text bold {...style}>
+        {text}
+      </Text>
+    ))}
+  </Text>
+)
+
 export const register: Register = (on, options) => {
   const hasSound = options.sound === true
   let isInteractive = false
+  // The files changed since the person's last message, subagents' included.
+  const changed = new Set<string>()
 
   on('session.start', ($, e, next) => {
     isInteractive = e.isInteractive
@@ -107,10 +129,74 @@ export const register: Register = (on, options) => {
 
     // A subagent's end is not the end, and someone who interrupts is here.
     if (isInteractive && e.agentId === undefined && e.reason !== 'aborted') {
+      const used = await contextUsed($)
+      const files = changed.size
+
+      await update($, report, () => ({ durationMs: e.durationMs, files, ...(used === undefined ? {} : { used }) }))
       await raise($, e.reason === 'answer' ? 'complete' : 'failed', hasSound)
     }
 
     return result
+  })
+
+  // Only looks: the call goes on, and comes back, as it was.
+  on('tool.call', { tool: ['Edit', 'Write', 'NotebookEdit'] }, async ($, e, next) => {
+    const answer = await next(e)
+
+    if (answer.deny === undefined && answer.isError !== true) {
+      const result = answer.result as { filePath?: string; notebook_path?: string; staged?: boolean; error?: string }
+      const path = result?.filePath ?? result?.notebook_path
+
+      // One held for review has changed nothing yet.
+      if (path !== undefined && !result.staged && !result.error) {
+        changed.add(path)
+      }
+    }
+
+    return answer
+  })
+
+  on('session.state', async ($, e, next) => {
+    const isWaiting = e.status === 'waiting' && e.waitingFor === 'permission prompt'
+
+    await update($, waiting, () => isWaiting)
+
+    return next(e)
+  })
+
+  // The terminal's permission prompt takes no `Client`, so the banner holds still.
+  on('ui.render', { component: 'Ask' }, async ($, e, next) => {
+    const { Box, Text } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column">
+        {still(Text, PERMISSION)}
+        {await next(e)}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    if (e.surface === 'terminal' || e.surface === 'desktop') {
+      const { Box, Client } = $.ui.resolve(e)
+
+      // No width or height: around the dialog a `Client` may not set its size.
+      return (
+        <Box flexDirection="column">
+          <Client key="orders" module="./alarm.tsx" props={QUESTION} />
+          {await next(e)}
+        </Box>
+      )
+    }
+
+    const { Box, Text } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column">
+        {still(Text, QUESTION)}
+        {await next(e)}
+      </Box>
+    )
   })
 
   // Typing, sending and a new turn each say the person (or the work) is back.
@@ -129,6 +215,7 @@ export const register: Register = (on, options) => {
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
+      changed.clear()
       await acknowledge($)
       await endBoot($)
     }
@@ -194,18 +281,41 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const alert = await read($, pending)
-
-    if (alert === null || e.props.hasSurvey) {
+    if (e.props.hasSurvey) {
       return next(e)
     }
+
+    // The terminal has it above the permission prompt itself; elsewhere a mod
+    // cannot draw there, so the band says it.
+    if (e.surface !== 'terminal' && (await read($, waiting))) {
+      if (e.surface === 'desktop') {
+        const { Client } = $.ui.resolve(e)
+
+        return <Client key="orders" module="./alarm.tsx" props={PERMISSION} width={bannerWidth(PERMISSION)} height={1} />
+      }
+
+      const { Text } = $.ui.resolve(e)
+
+      return still(Text, PERMISSION)
+    }
+
+    const alert = await read($, pending)
+
+    if (alert === null) {
+      return next(e)
+    }
+
+    const told = await read($, report)
+    const full: Banner = { kind: alert, detail: told === null ? '' : reportLine(told) }
+    const fits = bannerWidth(full) + DISMISS_COLUMNS <= e.props.bodyColumns
+    const shown = fits ? full : { ...full, detail: '' }
 
     if (e.surface === 'terminal' || e.surface === 'desktop') {
       const { Box, Button, Client } = $.ui.resolve(e)
 
       return (
         <Box flexDirection="row" gap={1}>
-          <Client key="alarm" module="./alarm.tsx" props={alert} width={bannerWidth(alert)} height={1} />
+          <Client key="alarm" module="./alarm.tsx" props={shown} width={bannerWidth(shown)} height={1} />
           <Button key="ack" label="Dismiss" onPress={() => acknowledge($)} />
         </Box>
       )
@@ -215,13 +325,7 @@ export const register: Register = (on, options) => {
 
     return (
       <Box flexDirection="row" gap={1}>
-        <Text>
-          {banner(alert, 0).map(({ text, ...style }) => (
-            <Text bold {...style}>
-              {text}
-            </Text>
-          ))}
-        </Text>
+        {still(Text, shown)}
         <Button key="ack" label="Dismiss" onPress={() => acknowledge($)} />
       </Box>
     )

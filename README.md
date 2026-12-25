@@ -2,7 +2,7 @@
 
 A Claude Code mod that turns your terminal into a cockpit, inspired by Armored Core. It
 plays a start-up sequence, shows what Claude is doing and how much context is left, and
-makes sure you notice when Claude is done.
+makes sure you notice when Claude needs you or is done.
 
 ![The start-up: a reticle locks on while the session is checked off, MISSION START comes up, and the screen switches off](docs/startup.svg)
 
@@ -36,10 +36,20 @@ the terminal. The context turns red at a quarter left. It updates as Claude star
 finishes, shows `--` until the first reply has been measured, and steps aside if you have
 a status line of your own.
 
+**When Claude is waiting for you**, an `AWAITING ORDERS` banner appears. It says
+`PERMISSION NEEDED` at a permission prompt and `ANSWER NEEDED` at a question, and goes away
+once you respond. It makes no sound, whatever the settings. At a permission prompt in the
+terminal it does not flash, and in fullscreen Claude Code may have no room to show it.
+
 **When Claude finishes**, a flashing `MISSION COMPLETE` banner appears above the prompt,
 or `MISSION FAILED` if the turn ended without an answer, such as on an error. It stays
 until you type, send a message or press **Dismiss**. It does not appear when you
 interrupt Claude yourself, or when only a subagent finishes.
+
+Beside it is a short report, such as `4m 12s · 3 FILES · EN 62%`: how long the turn took,
+time spent waiting for you included, how many files changed, and the context left. The
+count covers files changed with Claude's editing tools, not by commands it ran. The report
+is left out where the window is too narrow for it.
 
 ## Install
 
@@ -87,14 +97,18 @@ tests only. Built with Claude Code 2.1.358.
 ## What it can access
 
 Claude Code may warn on install that the mod's hooks could approve or rewrite tool calls.
-This mod has no tool hooks. It:
+This mod has one tool hook, on Claude's file editing tools. It looks at the result to count
+the files changed, and never approves, blocks or rewrites a call. The mod:
 
 - watches for turns starting and ending, window focus, and edits to the prompt box, only
   to know when to show or clear the banner and when to end the start-up. It does
   not read, store or send what you type;
 - reads the version, model, plan and folder that the logo shows, and whether the
   conversation has begun, for the start-up;
-- reads how full the context window is, for the gauge and the status bar, and the model and
+- watches for Claude waiting on you, to show the `AWAITING ORDERS` banner. It does not read
+  what is asked;
+- keeps the paths of the files changed this turn in memory, only to count them;
+- reads how full the context window is, for the gauge, the status bar and the report, and the model and
   folder for the status bar;
 - makes no network requests;
 - runs one program, `powershell.exe`, to beep, and only when **Alert sound** is on.
@@ -120,6 +134,7 @@ claude plugin uninstall mission-complete@mission-complete
 | Start-up words, colors and timing | `hooks/boot.ts` |
 | Status bar words and colors | `hooks/status.ts` |
 | Banner words, colors and flash rate | `hooks/banner.ts` |
+| Report wording | `hooks/report.ts` |
 | Chime notes and notification text | `hooks/chime.ts` |
 | How often the chime repeats, and when the banner shows | `hooks/register.tsx` |
 
