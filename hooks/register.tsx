@@ -1,13 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Alert } from '../types'
+import type { Alert, Rank } from '../types'
 import { PERMISSION, QUESTION, banner, bannerWidth } from './banner'
 import type { Banner } from './banner'
 import { LEAST, LOGO_ROWS } from './boot'
 import { chime, notify } from './chime'
-import { STILL_TICK, WIDTH, WORDS, WORDS_END, frame } from './frame'
-import { reportLine } from './report'
+import { LOW_PERCENT, STILL_TICK, WIDTH, WORDS, WORDS_END, frame } from './frame'
+import { rankOf } from './rank'
+import { energyLines, fit, reportLines } from './report'
 import { statusBar } from './status'
 
 const CHIME_EVERY_MS = 20_000
@@ -16,6 +17,8 @@ const MOST_CHIMES = 15 // about five minutes, then the banner waits in silence
 const pending = atom({ plugin: 'mission-complete', key: 'alert' } as const, null)
 
 const report = atom({ plugin: 'mission-complete', key: 'report' } as const, null)
+
+const energy = atom({ plugin: 'mission-complete', key: 'energy' } as const, null)
 
 const waiting = atom({ plugin: 'mission-complete', key: 'waiting' } as const, false)
 
@@ -42,6 +45,10 @@ const acknowledge = async ($: EngineInterface) => {
 
   if ((await read($, pending)) !== null) {
     await update($, pending, () => null)
+  }
+
+  if ((await read($, energy)) !== null) {
+    await update($, energy, () => null)
   }
 }
 
@@ -101,6 +108,57 @@ const contextUsed = async ($: EngineInterface): Promise<number | undefined> => {
   }
 }
 
+/** The id of the conversation's last row; undefined when it has none. */
+const lastRow = async ($: EngineInterface): Promise<string | undefined> => {
+  const rows = await $.session.messages({ last: 1 })
+
+  return 'deny' in rows ? undefined : rows.at(-1)?.uuid
+}
+
+/** The rank of the steps after a row; undefined when they cannot be read, as once compacted away. */
+const rankSince = async ($: EngineInterface, after: string | undefined): Promise<Rank | undefined> => {
+  try {
+    const rows = await $.session.messages(after === undefined ? {} : { after })
+
+    if ('deny' in rows) {
+      return undefined
+    }
+
+    const steps = rows.flatMap(row => row.toolUses)
+
+    return rankOf(steps.length, steps.filter(step => step.isError === true).length)
+  } catch {
+    return undefined
+  }
+}
+
+// Whether the low energy warning was given since the context was last freed.
+let isWarned = false
+
+/** Raises the low energy warning on the way under a quarter, once. */
+const checkEnergy = async ($: EngineInterface, used: number | undefined) => {
+  const left = used === undefined ? undefined : 100 - used
+  const isLow = left !== undefined && left <= LOW_PERCENT
+
+  const standing = await read($, energy)
+  // Once dismissed it stays away, until the context has been freed.
+  const shown = isLow && (!isWarned || standing !== null) ? left : null
+
+  isWarned = isLow
+
+  if (shown !== standing) {
+    await update($, energy, () => shown)
+  }
+}
+
+/** A banner with the longest of its details that leaves room for Dismiss. */
+const fitted = (kind: Banner['kind'], details: readonly string[], columns: number): Banner => {
+  // One more for the space after the detail.
+  const room = columns - bannerWidth({ kind, detail: '' }) - DISMISS_COLUMNS - 1
+
+  return { kind, detail: fit(details, room) }
+}
+
 /** A banner that holds still, for where nothing can animate. */
 const still = (Text: ElementTable['Text'], shown: Banner) => (
   <Text>
@@ -117,6 +175,8 @@ export const register: Register = (on, options) => {
   let isInteractive = false
   // The files changed since the person's last message, subagents' included.
   const changed = new Set<string>()
+  // Where the turn began; undefined when that is not known, so it gets no rank.
+  let began: { after: string | undefined } | undefined
 
   on('session.start', ($, e, next) => {
     isInteractive = e.isInteractive
@@ -131,8 +191,16 @@ export const register: Register = (on, options) => {
     if (isInteractive && e.agentId === undefined && e.reason !== 'aborted') {
       const used = await contextUsed($)
       const files = changed.size
+      const rank = e.reason === 'answer' && began !== undefined ? await rankSince($, began.after) : undefined
 
-      await update($, report, () => ({ durationMs: e.durationMs, files, ...(used === undefined ? {} : { used }) }))
+      await checkEnergy($, used)
+
+      await update($, report, () => ({
+        durationMs: e.durationMs,
+        files,
+        ...(used === undefined ? {} : { used }),
+        ...(rank === undefined ? {} : { rank }),
+      }))
       await raise($, e.reason === 'answer' ? 'complete' : 'failed', hasSound)
     }
 
@@ -154,6 +222,23 @@ export const register: Register = (on, options) => {
     }
 
     return answer
+  })
+
+  // Before each request, so the warning comes in the middle of a long turn too.
+  on('turn.step', async function* ($, e, next) {
+    if (isInteractive && e.agentId === undefined) {
+      await checkEnergy($, await contextUsed($))
+    }
+
+    return yield* next(e)
+  })
+
+  on('session.measure', async ($, e, next) => {
+    if (isInteractive) {
+      await checkEnergy($, e.context.percent)
+    }
+
+    return next(e)
   })
 
   on('session.state', async ($, e, next) => {
@@ -216,6 +301,14 @@ export const register: Register = (on, options) => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       changed.clear()
+      began = undefined
+
+      try {
+        began = { after: await lastRow($) }
+      } catch {
+        // No rank this time.
+      }
+
       await acknowledge($)
       await endBoot($)
     }
@@ -300,22 +393,32 @@ export const register: Register = (on, options) => {
     }
 
     const alert = await read($, pending)
+    const low = await read($, energy)
 
-    if (alert === null) {
+    if (alert === null && low === null) {
       return next(e)
     }
 
     const told = await read($, report)
-    const full: Banner = { kind: alert, detail: told === null ? '' : reportLine(told) }
-    const fits = bannerWidth(full) + DISMISS_COLUMNS <= e.props.bodyColumns
-    const shown = fits ? full : { ...full, detail: '' }
+    const { bodyColumns } = e.props
+    // A finished turn has the row, and says in its report that the context is low.
+    const shown =
+      alert !== null
+        ? fitted(alert, told === null ? [] : reportLines(told, low), bodyColumns)
+        : fitted('energy', low === null ? [] : energyLines(low), bodyColumns)
 
     if (e.surface === 'terminal' || e.surface === 'desktop') {
       const { Box, Button, Client } = $.ui.resolve(e)
 
       return (
         <Box flexDirection="row" gap={1}>
-          <Client key="alarm" module="./alarm.tsx" props={shown} width={bannerWidth(shown)} height={1} />
+          <Client
+            key={alert === null ? 'energy' : 'alarm'}
+            module="./alarm.tsx"
+            props={shown}
+            width={bannerWidth(shown)}
+            height={1}
+          />
           <Button key="ack" label="Dismiss" onPress={() => acknowledge($)} />
         </Box>
       )

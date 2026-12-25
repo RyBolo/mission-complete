@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { reportLine } from '../hooks/report'
+import { fit, reportLines } from '../hooks/report'
 
 const band = (bodyColumns: number) =>
   ({
@@ -86,15 +86,34 @@ test('a narrow window keeps the banner and drops the report', async ($, on) => {
   await $.session.start(start)
   await $.turn.complete(done)
 
-  const ui = await $.ui.mount(band(55))
+  const ui = await $.ui.mount(band(50))
   expect(await ui.find({ type: 'Text', text: /MISSION COMPLETE/, in: 'alarm' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /4m 12s/, in: 'alarm' })).toBeUndefined()
   await ui.unmount()
 })
 
 test('times read short, and what is not known or none is left out', () => {
-  const time = (durationMs: number) => reportLine({ durationMs, files: 0, used: undefined })
+  const time = (durationMs: number) => reportLines({ durationMs, files: 0 }, null)[0]
 
   expect([400, 59_600, 60_000, 252_000, 3_780_000].map(time)).toEqual(['0s', '59s', '1m 00s', '4m 12s', '1h 03m'])
-  expect(reportLine({ durationMs: 5000, files: 1, used: 100 })).toBe('5s · 1 FILE · EN 0%')
+  expect(reportLines({ durationMs: 5000, files: 1, used: 100 }, null)[0]).toBe('5s · 1 FILE · EN 0%')
+})
+
+test('a tight window drops the gauge first and the rank last, but keeps a low energy warning', () => {
+  const told = { durationMs: 252_000, files: 3, used: 78, rank: 'S' } as const
+
+  expect(reportLines(told, null)).toEqual([
+    'RANK S · 4m 12s · 3 FILES · EN 22%',
+    'RANK S · 4m 12s · 3 FILES',
+    'RANK S · 4m 12s',
+    'RANK S',
+  ])
+  expect(reportLines(told, 22)).toEqual([
+    'RANK S · 4m 12s · 3 FILES · EN 22% LOW · /compact',
+    'RANK S · 4m 12s · EN 22% LOW · /compact',
+    'RANK S · EN 22% LOW · /compact',
+    'EN 22% LOW · /compact',
+  ])
+  expect(fit(['long one', 'short'], 7)).toBe('short')
+  expect(fit(['long one', 'short'], 3)).toBe('')
 })

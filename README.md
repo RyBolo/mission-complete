@@ -46,10 +46,29 @@ or `MISSION FAILED` if the turn ended without an answer, such as on an error. It
 until you type, send a message or press **Dismiss**. It does not appear when you
 interrupt Claude yourself, or when only a subagent finishes.
 
-Beside it is a short report, such as `4m 12s · 3 FILES · EN 62%`: how long the turn took,
-time spent waiting for you included, how many files changed, and the context left. The
-count covers files changed with Claude's editing tools, not by commands it ran. The report
-is left out where the window is too narrow for it.
+Beside it is a short report, such as `RANK S · 4m 12s · 3 FILES · EN 62%`: the sortie rank,
+how long the turn took, time spent waiting for you included, how many files changed, and the
+context left. The count covers files changed with Claude's editing tools, not by commands it
+ran. A window too narrow for the whole report shows less of it.
+
+The rank says how smoothly the turn went, by the share of Claude's steps that failed:
+
+| Rank | Failed steps |
+| --- | --- |
+| S | None, in five steps or more |
+| A | None in a shorter turn, or up to 10% |
+| B | Up to 25% |
+| C | Up to 50% |
+| D | More |
+
+It does not judge the work itself. A step that was meant to fail, such as a test run before
+the fix, counts too, and subagents' own steps do not. There is no rank for a turn without
+steps, one that failed, or one compacted on the way.
+
+**When a quarter of the context is left**, a flashing red `ENERGY LOW` banner suggests
+`/compact`, in the middle of a turn too. It shows once, until you type or press **Dismiss**,
+and again only after the context has been freed. When Claude finishes, it becomes part of the
+report. It makes no sound, whatever the settings.
 
 ## Install
 
@@ -108,8 +127,9 @@ the files changed, and never approves, blocks or rewrites a call. The mod:
 - watches for Claude waiting on you, to show the `AWAITING ORDERS` banner. It does not read
   what is asked;
 - keeps the paths of the files changed this turn in memory, only to count them;
-- reads how full the context window is, for the gauge, the status bar and the report, and the model and
-  folder for the status bar;
+- reads how full the context window is, for the gauge, the status bar, the
+  report and the low energy warning, and the model and folder for the status bar;
+- reads the turn's steps when it ends, only to count them and how many failed, for the rank;
 - makes no network requests;
 - runs one program, `powershell.exe`, to beep, and only when **Alert sound** is on.
 
@@ -134,7 +154,8 @@ claude plugin uninstall mission-complete@mission-complete
 | Start-up words, colors and timing | `hooks/boot.ts` |
 | Status bar words and colors | `hooks/status.ts` |
 | Banner words, colors and flash rate | `hooks/banner.ts` |
-| Report wording | `hooks/report.ts` |
+| Report and low energy wording | `hooks/report.ts` |
+| What earns each rank | `hooks/rank.ts` |
 | Chime notes and notification text | `hooks/chime.ts` |
 | How often the chime repeats, and when the banner shows | `hooks/register.tsx` |
 
