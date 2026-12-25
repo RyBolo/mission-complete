@@ -1,6 +1,6 @@
 {
   "name": "mission-complete",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "An Armored Core inspired start-up, a HUD while Claude works, a status bar, and alerts when it needs you or is done.",
   "types": "./types/index.d.ts",
   "userConfig": {

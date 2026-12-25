@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { PERMISSION, QUESTION as ANSWER, banner } from '../hooks/banner'
+
 const ASK = {
   plugin: 'mission-complete',
   component: 'Ask',
@@ -94,4 +96,15 @@ test('waiting makes no sound and sends no notification, even with sound on', { o
   expect(await ui.find(ORDERS)).toBeDefined()
   expect(made).toBe(0)
   await ui.unmount()
+})
+
+test('waiting is amber with dark words, lit and dim', () => {
+  for (const shown of [PERMISSION, ANSWER]) {
+    const looks = [0, 6].map(tick => banner(shown, tick).find(run => run.text.includes('AWAITING ORDERS')))
+
+    expect(looks.map(run => [run?.color, run?.backgroundColor])).toEqual([
+      ['#16100e', '#ffb52e'],
+      ['#16100e', '#b87d14'],
+    ])
+  }
 })

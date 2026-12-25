@@ -6,8 +6,10 @@ export type Banner = { kind: Alert | 'waiting'; detail: string }
 
 const WORDS = { complete: 'MISSION COMPLETE', failed: 'MISSION FAILED', waiting: 'AWAITING ORDERS' } as const
 
-const LIT = { complete: '#d9232f', failed: '#b45309', waiting: '#226bb0' } as const
-const DIM = { complete: '#5e0d15', failed: '#4a2406', waiting: '#123a60' } as const
+const LIT = { complete: '#d9232f', failed: '#b45309', waiting: '#ffb52e' } as const
+const DIM = { complete: '#5e0d15', failed: '#4a2406', waiting: '#b87d14' } as const
+// Dark on amber: white would be hard to read there.
+const INK = { complete: '#ffffff', failed: '#ffffff', waiting: '#16100e' } as const
 
 export const PERMISSION: Banner = { kind: 'waiting', detail: 'PERMISSION NEEDED' }
 export const QUESTION: Banner = { kind: 'waiting', detail: 'ANSWER NEEDED' }
@@ -24,7 +26,7 @@ export const banner = ({ kind, detail }: Banner, tick: number): Run[] => {
 
   return [
     { text: ` ${stripes} `, ...style },
-    { text: `  ${WORDS[kind]}  `, color: '#ffffff', backgroundColor: (isLit ? LIT : DIM)[kind] },
+    { text: `  ${WORDS[kind]}  `, color: INK[kind], backgroundColor: (isLit ? LIT : DIM)[kind] },
     { text: ` ${stripes} `, ...style },
     ...(detail === '' ? [] : [{ text: `${detail} `, ...style }]),
   ]
